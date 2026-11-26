@@ -156,3 +156,74 @@ test("labelOf: generic names get the parent folder", async () => {
   assert.equal(labelOf("https://a.test/v/720p/index.m3u8?x=1"), "720p/index");
   assert.equal(labelOf("https://a.test/films/Kozak.mp4"), "Kozak");
 });
+
+import { fillTemplate, isMpd, parseDuration, parseMpd } from "../lib/dash.js";
+
+const MPD = `<?xml version="1.0" encoding="utf-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT12S">
+  <BaseURL>media/</BaseURL>
+  <Period>
+    <AdaptationSet contentType="video" mimeType="video/mp4">
+      <SegmentTemplate timescale="1000" initialization="$RepresentationID$/init.mp4"
+        media="$RepresentationID$/seg-$Number%03d$.m4s" startNumber="1" duration="4000"/>
+      <Representation id="v1" bandwidth="500000" width="640" height="360" codecs="avc1.4d401e"/>
+      <Representation id="v2" bandwidth="1500000" width="1280" height="720"/>
+    </AdaptationSet>
+    <AdaptationSet mimeType="audio/mp4" lang="en">
+      <Representation id="a" bandwidth="128000">
+        <SegmentTemplate timescale="48000" initialization="a/init.mp4" media="a/$Time$.m4s">
+          <SegmentTimeline><S t="0" d="192000" r="1"/><S d="96000"/></SegmentTimeline>
+        </SegmentTemplate>
+      </Representation>
+    </AdaptationSet>
+    <AdaptationSet mimeType="video/mp4">
+      <ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"/>
+      <Representation id="drm" bandwidth="9000000" height="2160"/>
+    </AdaptationSet>
+  </Period>
+</MPD>`;
+
+test("dash: helpers", () => {
+  assert.ok(isMpd(MPD));
+  assert.ok(!isMpd("#EXTM3U"));
+  assert.equal(parseDuration("PT1H2M3.5S"), 3723.5);
+  assert.equal(parseDuration("P1DT1S"), 86401);
+  assert.equal(fillTemplate("$RepresentationID$/$Number%05d$-$Time$$$.m4s", { RepresentationID: "v", Number: 7, Time: 90 }), "v/00007-90$.m4s");
+});
+
+test("dash: SegmentTemplate with $Number$ and SegmentTimeline, DRM sets skipped", () => {
+  const mpd = parseMpd(MPD, "https://a.test/v/manifest.mpd");
+  assert.equal(mpd.live, false);
+  assert.equal(mpd.drm, true);
+  assert.equal(mpd.duration, 12);
+  assert.deepEqual(mpd.video.map((v) => v.height), [720, 360]);
+  const hd = mpd.video[0].playlist;
+  assert.equal(hd.map.url, "https://a.test/v/media/v2/init.mp4");
+  assert.deepEqual(hd.segments.map((s) => s.url), [1, 2, 3].map((n) => `https://a.test/v/media/v2/seg-00${n}.m4s`));
+  const audio = mpd.audio[0].playlist.segments;
+  assert.deepEqual(audio.map((s) => s.url.split("/").pop()), ["0.m4s", "192000.m4s", "384000.m4s"]);
+  assert.deepEqual(audio.map((s) => s.duration), [4, 4, 2]);
+  assert.equal(mpd.audio[0].language, "en");
+});
+
+test("dash: SegmentList with byte ranges and a single-file representation", () => {
+  const mpd = parseMpd(`<MPD type="static" mediaPresentationDuration="PT10S"><Period>
+    <AdaptationSet mimeType="video/webm">
+      <Representation id="1" bandwidth="1" height="480"><BaseURL>https://cdn.test/v.webm</BaseURL>
+        <SegmentList duration="5"><Initialization sourceURL="v.webm" range="0-99"/>
+          <SegmentURL media="v.webm" mediaRange="100-199"/><SegmentURL media="v.webm" mediaRange="200-299"/>
+        </SegmentList></Representation>
+      <Representation id="2" bandwidth="2" height="240"><BaseURL>low.webm</BaseURL></Representation>
+    </AdaptationSet></Period></MPD>`, "https://a.test/m.mpd");
+  const list = mpd.video[0].playlist;
+  assert.deepEqual(list.map, { url: "https://cdn.test/v.webm", range: { offset: 0, length: 100 } });
+  assert.deepEqual(list.segments.map((s) => s.range), [{ offset: 100, length: 100 }, { offset: 200, length: 100 }]);
+  assert.deepEqual(mpd.video[1].playlist.segments.map((s) => s.url), ["https://a.test/low.webm"]);
+});
+
+test("parseMedia: sequence numbers and target duration for live streams", () => {
+  const live = parseMedia("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:40\n#EXTINF:6,\na.ts\n#EXTINF:6,\nb.ts\n", "https://a.test/live.m3u8");
+  assert.equal(live.endList, false);
+  assert.equal(live.targetDuration, 6);
+  assert.deepEqual(live.segments.map((s) => s.sequence), [40, 41]);
+});

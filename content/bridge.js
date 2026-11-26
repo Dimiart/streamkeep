@@ -1,68 +1,64 @@
-// Isolated-world script: relays messages between the page (page-hook.js) and the extension,
-// and merges captured player tracks into one file and saves it.
+// Isolated-world script: relays messages between the page (page-hook.js) and the
+// extension. Captured player data is handed to the capture panel (capture.html),
+// an extension iframe that merges it with progress and saves it.
 const TAG = "media-saver";
+const EXT_ORIGIN = new URL(chrome.runtime.getURL("")).origin;
 
-const EXT = {
-  "video/mp4": "mp4", "audio/mp4": "m4a", "video/webm": "webm", "audio/webm": "weba",
-  "video/mp2t": "ts", "audio/mpeg": "mp3", "audio/aac": "aac",
-};
-const extOf = (mime) => EXT[mime.split(";")[0].trim().toLowerCase()] || "bin";
+const requested = new Set(); // capture ids the extension asked to save
 
-function saveBlob(blob, fileName) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  (document.body || document.documentElement).append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 120_000);
+// Fallback when the panel can't load (e.g. a very strict page): save the raw tracks directly.
+function saveDirectly(job) {
+  for (const p of job.parts) {
+    const ext = { "video/webm": "webm", "audio/webm": "weba", "audio/mp4": "m4a" }[p.mime.split(";")[0]] || "mp4";
+    const kind = job.parts.length > 1 ? (p.mime.startsWith("audio") ? ".audio" : ".video") : "";
+    const url = URL.createObjectURL(p.blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${job.name || "video"}${kind}.${ext}`;
+    (document.body || document.documentElement).append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 120_000);
+  }
 }
 
-async function saveRecording({ id, name, parts, merge }) {
-  const base = name || "video";
-  const report = (ok, merged, error) =>
-    chrome.runtime.sendMessage({ type: "page-saved", id, ok, merged, error }).catch(() => {});
-  if (merge) {
-    try {
-      const { remux } = await import(chrome.runtime.getURL("lib/remux.js"));
-      const out = await remux(parts.map((p) => p.blob));
-      saveBlob(out.blob, `${base}.${out.ext}`);
-      return report(true, true);
-    } catch (error) {
-      console.warn("media-saver: merge failed", error);
-      // Merging failed: remux each track separately so the files are still seekable.
-      const { remux } = await import(chrome.runtime.getURL("lib/remux.js")).catch(() => ({}));
-      for (const p of parts) {
-        const kind = parts.length > 1 ? (p.mime.startsWith("audio") ? ".audio" : ".video") : "";
-        try {
-          const out = await remux([p.blob]);
-          saveBlob(out.blob, `${base}${kind}.${out.ext}`);
-        } catch (e) {
-          console.warn("media-saver: remux failed", e);
-          saveBlob(p.blob, `${base}${kind}.${extOf(p.mime)}`);
-        }
-      }
-      return report(true, false, String(error?.message || error));
+function openPanel(job) {
+  const frame = document.createElement("iframe");
+  frame.src = chrome.runtime.getURL("capture.html");
+  frame.setAttribute("allow", "");
+  Object.assign(frame.style, {
+    position: "fixed", right: "16px", bottom: "16px", width: "340px", height: "116px",
+    border: "0", borderRadius: "10px", zIndex: "2147483647", colorScheme: "normal",
+    boxShadow: "0 6px 24px rgba(0,0,0,.25)", background: "transparent",
+  });
+  const fallback = setTimeout(() => {
+    removeEventListener("message", onMessage);
+    frame.remove();
+    saveDirectly(job);
+  }, 8000);
+  const onMessage = (e) => {
+    if (e.origin !== EXT_ORIGIN || e.source !== frame.contentWindow) return;
+    if (e.data?.streamkeep === "capture-ready") {
+      clearTimeout(fallback);
+      frame.contentWindow.postMessage(job, EXT_ORIGIN);
     }
-  }
-  for (const p of parts) {
-    const kind = parts.length > 1 ? (p.mime.startsWith("audio") ? ".audio" : ".video") : "";
-    saveBlob(p.blob, `${base}${kind}.${extOf(p.mime)}`);
-  }
-  report(true, false);
+    if (e.data?.streamkeep === "capture-close") {
+      removeEventListener("message", onMessage);
+      frame.remove();
+    }
+  };
+  addEventListener("message", onMessage);
+  (document.body || document.documentElement).append(frame);
 }
 
-const pendingMerge = new Map(); // id -> whether to merge
-
-window.addEventListener("message", (e) => {
+window.addEventListener("message", async (e) => {
   const d = e.data;
   if (e.source !== window || !d?.[TAG] || d.command) return;
   if (d.type === "blobs") {
-    if (!pendingMerge.has(d.id)) return; // save only when the extension asked for it
-    const merge = pendingMerge.get(d.id);
-    pendingMerge.delete(d.id);
-    saveRecording({ ...d, merge });
+    if (!requested.has(d.id)) return; // save only when the extension asked for it
+    requested.delete(d.id);
+    const token = await chrome.runtime.sendMessage({ type: "capture-token-new" }).catch(() => null);
+    if (token) openPanel({ streamkeep: "capture", token, name: d.name, parts: d.parts });
     return;
   }
   const { [TAG]: _tag, ...rest } = d;
@@ -71,6 +67,6 @@ window.addEventListener("message", (e) => {
 
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type !== "recording-command") return;
-  if (message.command === "save") pendingMerge.set(message.id, message.merge !== false);
+  if (message.command === "save") requested.add(message.id);
   window.postMessage({ [TAG]: true, command: message.command, id: message.id, name: message.name }, "*");
 });

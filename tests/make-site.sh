@@ -32,6 +32,16 @@ mkdir -p av
 ffmpeg -loglevel error -i film.mp4 -map 0:v -c copy -hls_time 2 -hls_list_size 0 -hls_segment_filename 'av/v%03d.ts' -y av/video.m3u8
 ffmpeg -loglevel error -i film.mp4 -map 0:a -c copy -hls_time 2 -hls_list_size 0 -hls_segment_filename 'av/a%03d.ts' -y av/audio.m3u8
 printf '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",DEFAULT=YES,URI="av/audio.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=320x240,AUDIO="aud"\nav/video.m3u8\n' > master-av.m3u8
+# DASH: separate video and audio adaptation sets, SegmentTemplate + SegmentTimeline.
+mkdir -p dash
+ffmpeg -loglevel error -i film.mp4 -map 0:v -map 0:a -c copy -f dash -seg_duration 2 -use_template 1 -use_timeline 1 \
+  -adaptation_sets "id=0,streams=v id=1,streams=a" -y dash/manifest.mpd
+
+# Live HLS: the playlist has no ENDLIST; the e2e test appends segments while recording.
+mkdir -p live
+cp plain/seg*.ts live/
+head -n 10 plain/index.m3u8 | grep -v ENDLIST > live/index.m3u8
+
 # A second quality to test switching quality mid-playback.
 ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x480:rate=25 -t 2 -c:v libvpx-vp9 -deadline realtime -g 25 -an -dash 1 -f webm -y mse-hi.bin
 cat > mse-switch.html <<'HTML'
@@ -84,7 +94,7 @@ HTML
 cat > index.html <<'HTML'
 <!doctype html><meta charset="utf-8"><title>Test video page</title>
 <script>
-  fetch("master.m3u8"); fetch("master-av.m3u8"); fetch("enc/index.m3u8"); fetch("fmp4/index.m3u8"); fetch("plain/seg000.ts");
+  fetch("master.m3u8"); fetch("master-av.m3u8"); fetch("dash/manifest.mpd"); fetch("live/index.m3u8"); fetch("enc/index.m3u8"); fetch("fmp4/index.m3u8"); fetch("plain/seg000.ts");
 </script>
 <video src="film.mp4" muted autoplay></video>
 HTML

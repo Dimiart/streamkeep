@@ -165,6 +165,7 @@
     if (typeof text !== "string" || !/^https?:/.test(url)) return;
     const head = text.trimStart().slice(0, 7);
     if (head === "#EXTM3U") post({ type: "found", url, kind: "hls" });
+    else if (/<(\w+:)?MPD[\s>]/.test(text.slice(0, 2048))) post({ type: "found", url, kind: "dash" });
   };
   const reportBytes = (url, buf) => {
     try {

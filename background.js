@@ -106,6 +106,7 @@ function handlePageMessage(message, sender) {
   if (message.type === "page-found" && typeof message.url === "string") {
     let media = classify(message.url, "");
     if (message.kind === "hls") media = { kind: "hls", ext: "m3u8", mime: "" };
+    if (message.kind === "dash") media = { kind: "dash", ext: "mpd", mime: "" };
     if (!media && message.kind === "element") {
       media = { kind: "file", ext: message.tag === "audio" ? "mp3" : "mp4", mime: "" };
     }
@@ -138,8 +139,36 @@ function handlePageMessage(message, sender) {
   }
 }
 
+// One-time tokens that let the capture panel (capture.html) accept data only from
+// our own content script, never from the web page itself.
+const CAPTURE_TOKENS = "captureTokens";
+async function captureToken(message, sender) {
+  const { [CAPTURE_TOKENS]: tokens = {} } = await chrome.storage.session.get(CAPTURE_TOKENS);
+  const now = Date.now();
+  for (const [k, time] of Object.entries(tokens)) if (now - time > 60_000) delete tokens[k];
+  if (message.type === "capture-token-new") {
+    const token = crypto.randomUUID();
+    tokens[token] = now;
+    await chrome.storage.session.set({ [CAPTURE_TOKENS]: tokens });
+    return token;
+  }
+  const valid = typeof message.token === "string" && message.token in tokens
+    && sender.url?.startsWith(chrome.runtime.getURL("capture.html"));
+  if (message.token in tokens) delete tokens[message.token];
+  await chrome.storage.session.set({ [CAPTURE_TOKENS]: tokens });
+  return valid;
+}
+
 // "Clear list" button in the popup.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "capture-token-new" && sender.tab) {
+    captureToken(message, sender).then(sendResponse);
+    return true;
+  }
+  if (message?.type === "capture-token-check") {
+    captureToken(message, sender).then(sendResponse);
+    return true;
+  }
   if (sender.tab && typeof message?.type === "string" && message.type.startsWith("page-")) {
     handlePageMessage(message, sender);
     return false;

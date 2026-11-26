@@ -22,7 +22,7 @@ async function resolveTab() {
 function displayName(item, settings) {
   const fromUrl = baseNameOf(item.url);
   const base = settings.useTitleAsName && tab?.title ? tab.title : fromUrl || tab?.title;
-  return safeFileName(base, item.kind === "hls" ? "video" : "file");
+  return safeFileName(base, item.kind === "file" ? "file" : "video");
 }
 
 function setStatus(text, isError = false) {
@@ -36,11 +36,11 @@ function recordingCommand(item, command, extra = {}) {
 
 async function downloadItem(item, settings, activate = true) {
   if (item.kind === "recording") {
-    await recordingCommand(item, "save", { name: safeFileName(tab?.title, "video"), merge: settings.merge });
-    setStatus(t("popupStarted"));
+    await recordingCommand(item, "save", { name: safeFileName(tab?.title, "video") });
+    setStatus(t("popupCaptureStarted"));
     return;
   }
-  if (item.kind === "hls") {
+  if (item.kind === "hls" || item.kind === "dash") {
     const id = crypto.randomUUID();
     await chrome.storage.session.set({
       [`job:${id}`]: {
@@ -73,10 +73,11 @@ function render(settings) {
     node.querySelector(".name").textContent = name;
     node.querySelector(".name").title = item.url;
     const kind = item.kind === "hls" ? t("kindHls")
+      : item.kind === "dash" ? t("kindDash")
       : item.kind === "recording" ? [t("kindRecording"), item.mime, item.full ? t("recordingFull") : ""].filter(Boolean).join(" · ")
       : item.ext.toUpperCase();
     // For HLS only the playlist size is known, not the video size, so hide it.
-    const size = item.kind === "hls" ? "" : formatSize(item.size);
+    const size = item.kind === "hls" || item.kind === "dash" ? "" : formatSize(item.size);
     node.querySelector(".meta").textContent = [kind, size].filter(Boolean).join(" · ");
 
     const pick = node.querySelector(".pick");
@@ -131,7 +132,8 @@ async function main() {
   $("download-selected").addEventListener("click", async () => {
     const chosen = items.filter((i) => selected.has(i.id));
     // Plain files first: switching to an HLS tab closes the popup.
-    chosen.sort((a, b) => (a.kind === "hls") - (b.kind === "hls"));
+    const opensTab = (i) => i.kind === "hls" || i.kind === "dash";
+    chosen.sort((a, b) => opensTab(a) - opensTab(b));
     const last = chosen.at(-1);
     for (const item of chosen) {
       try {

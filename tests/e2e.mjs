@@ -3,7 +3,7 @@
 // Usage: node tests/e2e.mjs <site_dir> [screenshots_dir]
 
 import { execFileSync, spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -60,9 +60,9 @@ try {
   await popup.goto(`chrome-extension://${extId}/popup.html?tabId=${tabId}`);
   await popup.waitForSelector(".item");
   const names = await popup.$$eval(".item .name", (els) => els.map((e) => e.textContent));
-  check("finds master, playlists, mp4 and no .ts segments", names.length === 5 && names.includes("enc/index") && !names.some((n) => n.includes("seg")), names.join(", "));
+  check("finds master, playlists, mp4 and no .ts segments", names.length === 7 && names.includes("enc/index") && names.includes("dash/manifest") && names.includes("live/index") && !names.some((n) => n.includes("seg")), names.join(", "));
   const badge = await worker.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId);
-  check("badge counter", badge === "5", badge);
+  check("badge counter", badge === "7", badge);
   if (shotsDir) await popup.screenshot({ path: path.join(shotsDir, "popup.png") });
 
   // CDP download mode ignores the file name set by the extension, so we look for
@@ -140,6 +140,39 @@ try {
   check("HLS video + audio merged into one .mp4", savedAv.length === 1 && /merge\.mp4$/.test(savedAv[0]) && avTypes === "audio+video" && Math.abs(Number(avInfo.format.duration) - 12) < 0.5, `${savedAv} ${avTypes} ${avInfo?.format.duration}`);
   await page.close();
 
+  // 4b. DASH: quality list, separate audio, merged into one .mp4.
+  await popup.bringToFront();
+  page = await hlsPage("dash/manifest");
+  const dashOptions = await page.$$eval("#variant option", (els) => els.map((e) => e.textContent));
+  const dashAudio = await page.isVisible("#audio-field");
+  await page.fill("#name", "Test dash");
+  if (await page.isVisible("#to-disk")) await page.uncheck("#to-disk");
+  await page.click("#start");
+  await page.waitForFunction(() => document.getElementById("saved").children.length > 0, null, { timeout: 30000 });
+  const dash = await waitDownload();
+  const dashInfo = dash && probe(dash.filename);
+  const dashTypes = dashInfo?.streams.map((s) => s.codec_type).sort().join("+");
+  check("DASH: quality + audio track, merged into one .mp4", dashOptions.length === 1 && dashAudio && /dash\.mp4$/.test(await page.textContent("#saved li")) && dashTypes === "audio+video" && Math.abs(Number(dashInfo.format.duration) - 12) < 0.5, `${dashOptions} ${dashTypes} ${dashInfo?.format.duration}`);
+  await page.close();
+
+  // 4c. Live HLS: keeps polling for new segments; "Stop and save" keeps the recording.
+  await popup.bringToFront();
+  page = await hlsPage("live/index");
+  const liveInfo = await page.textContent("#info");
+  await page.fill("#name", "Test live");
+  if (await page.isVisible("#to-disk")) await page.uncheck("#to-disk");
+  await page.click("#start");
+  await page.waitForTimeout(2500);
+  appendFileSync(path.join(siteDir, "live/index.m3u8"), "#EXTINF:2.000000,\nseg003.ts\n#EXTINF:2.000000,\nseg004.ts\n");
+  await page.waitForFunction(() => /0:10/.test(document.getElementById("progress-text").textContent), null, { timeout: 15000 });
+  const stopLabel = await page.textContent("#stop");
+  await page.click("#stop");
+  await page.waitForFunction(() => document.getElementById("saved").children.length > 0, null, { timeout: 30000 });
+  const live = await waitDownload();
+  const liveProbe = live && probe(live.filename);
+  check("live HLS: records new segments until Stop and save, then .ts -> .mp4", /live stream/i.test(liveInfo) && stopLabel === "Stop and save" && /live\.mp4$/.test(await page.textContent("#saved li")) && Math.abs(Number(liveProbe?.format.duration) - 10) < 0.5, `${stopLabel} ${await page.textContent("#saved li")} ${liveProbe?.format.duration}`);
+  await page.close();
+
   // 5. MediaSource player: capture what the player received, plus a playlist found by content.
   site.on("console", (m) => m.text().includes("media-saver") && console.info("console:", m.text()));
   await site.goto(`${origin}/mse.html`);
@@ -149,6 +182,10 @@ try {
   const mseNames = await popup.$$eval(".item .name", (els) => els.map((e) => e.textContent));
   check("finds player capture and .txt playlist by content", mseNames.includes("Video from player") && mseNames.includes("list") && mseNames.length === 2, mseNames.join(", "));
   await row("Video from player").locator(".download").click();
+  const panel = site.frameLocator(`iframe[src^="chrome-extension://${extId}/capture.html"]`);
+  const panelText = await panel.locator("#phase").filter({ hasText: "Saved" }).textContent({ timeout: 15000 }).catch(() => "");
+  if (shotsDir) await site.screenshot({ path: path.join(shotsDir, "capture.png") });
+  check("capture panel shows progress and result on the page", panelText.includes("Saved"), panelText);
   const rec = await waitDownload();
   const recInfo = rec && probe(rec.filename);
   const recTypes = recInfo?.streams.map((s) => `${s.codec_type}:${s.codec_name}`).sort().join("+");

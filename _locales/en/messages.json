@@ -3,10 +3,10 @@
     "message": "StreamKeep"
   },
   "extName": {
-    "message": "StreamKeep — HLS & Video Downloader"
+    "message": "StreamKeep — HLS, DASH & Video Downloader"
   },
   "extDescription": {
-    "message": "Download HLS (m3u8) streams, MP4/WebM files and the video currently playing in the player. Merges video and audio into one file. Local, no accounts, no limits."
+    "message": "Download HLS (m3u8) and DASH (mpd) streams, record live streams, save MP4/WebM files and the video playing in the player. Merges video and audio into one file. Local, no accounts."
   },
   "popupSettings": {
     "message": "Settings"
@@ -96,7 +96,7 @@
     "message": "Segments: $1, duration: $2."
   },
   "dlLive": {
-    "message": "This is a live stream: only the currently available part will be saved."
+    "message": "This is a live stream: recording continues until you click Stop and save."
   },
   "dlStart": {
     "message": "Start download"
@@ -111,10 +111,10 @@
     "message": "Downloading video"
   },
   "dlPhaseVideo": {
-    "message": "Downloading video (1 of 2)"
+    "message": "Downloading video ($1 of $2)"
   },
   "dlPhaseAudio": {
-    "message": "Downloading audio (2 of 2)"
+    "message": "Downloading audio ($1 of $2)"
   },
   "dlPhaseMerge": {
     "message": "Merging video and audio into one file"
@@ -211,5 +211,50 @@
   },
   "recordingFastStarted": {
     "message": "The video was rewound and is playing muted at 16× speed. Wait until it ends, then click Download."
+  },
+  "kindDash": {
+    "message": "Stream (DASH)"
+  },
+  "errorDashLive": {
+    "message": "This is a live DASH stream. Live recording works for HLS streams only; use player capture for this one."
+  },
+  "dlInfoDuration": {
+    "message": "Duration: $1."
+  },
+  "dlStopSave": {
+    "message": "Stop and save"
+  },
+  "dlPhaseLive": {
+    "message": "Recording live stream"
+  },
+  "dlLiveProgress": {
+    "message": "Recorded $1 of video · $2 · running for $3"
+  },
+  "dlLiveGaps": {
+    "message": "Some segments were missed (the connection was slower than the stream), so the recording has gaps."
+  },
+  "capturePreparing": {
+    "message": "Preparing the capture…"
+  },
+  "captureMerging": {
+    "message": "Merging video and audio"
+  },
+  "captureRemuxing": {
+    "message": "Making the file seekable"
+  },
+  "captureSavingTrack": {
+    "message": "Saving track $1 of $2"
+  },
+  "captureSaved": {
+    "message": "Saved to Downloads"
+  },
+  "captureMergeFailed": {
+    "message": "Could not merge, so video and audio were saved separately."
+  },
+  "captureClose": {
+    "message": "Close"
+  },
+  "popupCaptureStarted": {
+    "message": "Saving — progress is shown in the StreamKeep panel on the page."
   }
 }

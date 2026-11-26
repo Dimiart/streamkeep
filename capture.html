@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title data-i18n="appName"></title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="capture">
+    <div class="capture-head">
+      <strong data-i18n="appName"></strong>
+      <button type="button" id="close" class="close" data-i18n-title="captureClose" aria-label="Close">✕</button>
+    </div>
+    <p id="phase" data-i18n="capturePreparing"></p>
+    <progress id="progress" max="1" value="0"></progress>
+    <p id="detail" class="muted"></p>
+    <script type="module" src="capture.js"></script>
+  </body>
+</html>

@@ -1,0 +1,215 @@
+{
+  "appName": {
+    "message": "StreamKeep"
+  },
+  "extName": {
+    "message": "StreamKeep — HLS & Video Downloader"
+  },
+  "extDescription": {
+    "message": "Download HLS (m3u8) streams, MP4/WebM files and the video currently playing in the player. Merges video and audio into one file. Local, no accounts, no limits."
+  },
+  "popupSettings": {
+    "message": "Settings"
+  },
+  "popupEmpty": {
+    "message": "No media found on this page yet. Start playing the video. If the page was opened before the extension was installed, reload it."
+  },
+  "popupSelectAll": {
+    "message": "Select all"
+  },
+  "popupDownloadSelected": {
+    "message": "Download selected"
+  },
+  "popupClear": {
+    "message": "Clear list"
+  },
+  "popupDownload": {
+    "message": "Download"
+  },
+  "popupCopy": {
+    "message": "Copy URL"
+  },
+  "popupStarted": {
+    "message": "Download started — see Chrome's downloads list."
+  },
+  "popupCopied": {
+    "message": "URL copied."
+  },
+  "kindHls": {
+    "message": "Stream (HLS)"
+  },
+  "bitrate": {
+    "message": "$1 Mbps"
+  },
+  "errorGeneric": {
+    "message": "Error: $1"
+  },
+  "errorHttp": {
+    "message": "The server refused access (HTTP $1). Reload the video page and try again."
+  },
+  "errorNetwork": {
+    "message": "Failed to download data. Check your connection and try again."
+  },
+  "errorDecrypt": {
+    "message": "Failed to decrypt video segments."
+  },
+  "errorDrm": {
+    "message": "This video is DRM-protected and cannot be downloaded."
+  },
+  "errorEmpty": {
+    "message": "The playlist has no segments."
+  },
+  "errorNotPlaylist": {
+    "message": "No HLS playlist at this URL. The link may have expired — reload the video page."
+  },
+  "errorNoJob": {
+    "message": "Task not found. Open the extension popup on the video page and click Download again."
+  },
+  "dlTitle": {
+    "message": "Download stream"
+  },
+  "dlLoading": {
+    "message": "Reading playlist…"
+  },
+  "dlQuality": {
+    "message": "Quality"
+  },
+  "dlVariantUnknown": {
+    "message": "Unknown quality"
+  },
+  "dlAudio": {
+    "message": "Audio track"
+  },
+  "dlTrack": {
+    "message": "Track $1"
+  },
+  "dlFileName": {
+    "message": "File name"
+  },
+  "dlToDisk": {
+    "message": "Write directly to a file on disk"
+  },
+  "dlToDiskHint": {
+    "message": "Recommended for long videos: data is not kept in memory. Chrome will ask you to pick a folder."
+  },
+  "dlInfo": {
+    "message": "Segments: $1, duration: $2."
+  },
+  "dlLive": {
+    "message": "This is a live stream: only the currently available part will be saved."
+  },
+  "dlStart": {
+    "message": "Start download"
+  },
+  "dlStop": {
+    "message": "Stop"
+  },
+  "dlPreparing": {
+    "message": "Preparing…"
+  },
+  "dlPhaseAll": {
+    "message": "Downloading video"
+  },
+  "dlPhaseVideo": {
+    "message": "Downloading video (1 of 2)"
+  },
+  "dlPhaseAudio": {
+    "message": "Downloading audio (2 of 2)"
+  },
+  "dlPhaseMerge": {
+    "message": "Merging video and audio into one file"
+  },
+  "dlProgress": {
+    "message": "Segments: $1 of $2 · $3 · $4/s"
+  },
+  "dlDone": {
+    "message": "Done! File saved."
+  },
+  "dlDoneSeparate": {
+    "message": "Done! Video and audio were saved as separate files — play them together in VLC or merge with ffmpeg."
+  },
+  "dlMergeFailed": {
+    "message": "Could not merge into one file ($1). Video and audio were saved separately."
+  },
+  "dlStopped": {
+    "message": "Download stopped."
+  },
+  "optTitle": {
+    "message": "Settings — StreamKeep"
+  },
+  "optMinSize": {
+    "message": "Minimum file size, KB"
+  },
+  "optMinSizeHint": {
+    "message": "Smaller files (UI sounds, ad clips) are hidden. Streams are always shown."
+  },
+  "optIgnored": {
+    "message": "Ignored domains"
+  },
+  "optIgnoredPlaceholder": {
+    "message": "ads.example.com"
+  },
+  "optIgnoredHint": {
+    "message": "One per line. Files from these domains and their subdomains are not listed."
+  },
+  "optFolder": {
+    "message": "Subfolder in Downloads"
+  },
+  "optFolderHint": {
+    "message": "Optional. Leave empty to save directly to the Downloads folder."
+  },
+  "optConcurrency": {
+    "message": "Parallel connections for streams"
+  },
+  "optConcurrencyHint": {
+    "message": "1 to 10. More is faster, but some sites limit the number of requests."
+  },
+  "optUseTitle": {
+    "message": "Name files after the page title"
+  },
+  "optShowBadge": {
+    "message": "Show the number of found files on the icon"
+  },
+  "optMerge": {
+    "message": "Merge video and audio into one file (and convert .ts to .mp4)"
+  },
+  "optSave": {
+    "message": "Save"
+  },
+  "optReset": {
+    "message": "Reset"
+  },
+  "optResetConfirm": {
+    "message": "Restore all settings to defaults?"
+  },
+  "optSaved": {
+    "message": "Saved."
+  },
+  "kindRecording": {
+    "message": "Player capture"
+  },
+  "recordingVideo": {
+    "message": "Video from player"
+  },
+  "recordingAudio": {
+    "message": "Audio from player"
+  },
+  "recordingFull": {
+    "message": "2 GB limit reached"
+  },
+  "recordingReset": {
+    "message": "Restart"
+  },
+  "recordingResetHint": {
+    "message": "Discard what was captured and capture from the current position"
+  },
+  "recordingTip": {
+    "message": "Player capture contains only what the player has already loaded. To get the whole video, play it to the end or click Fast-forward."
+  },
+  "recordingFast": {
+    "message": "Fast-forward"
+  },
+  "recordingFastStarted": {
+    "message": "The video was rewound and is playing muted at 16× speed. Wait until it ends, then click Download."
+  }
+}
